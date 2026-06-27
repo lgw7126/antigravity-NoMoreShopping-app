@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>쿠팡 반품 데드라인 관리 & 게으름 세금 영수증</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Outfit:wght@400;600;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  
+  <!-- Local Tailwind CSS -->
+  <script src="lib/tailwind.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Outfit', 'Noto Sans KR', 'sans-serif'],
+            mono: ['Share Tech Mono', 'monospace'],
+          },
+          boxShadow: {
+            'neon-red': '0 0 15px rgba(239, 68, 68, 0.15), 0 0 3px rgba(239, 68, 68, 0.3)',
+            'neon-green': '0 0 15px rgba(34, 197, 94, 0.15), 0 0 3px rgba(34, 197, 94, 0.3)',
+            'neon-amber': '0 0 15px rgba(245, 158, 11, 0.15), 0 0 3px rgba(245, 158, 11, 0.3)',
+          },
+          animation: {
+            'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'wobble': 'wobble 0.5s ease-in-out infinite',
+            'slide-up': 'slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+          },
+          keyframes: {
+            wobble: {
+              '0%, 100%': { transform: 'translateX(0) rotate(0deg)' },
+              '15%': { transform: 'translateX(-2px) rotate(-1deg)' },
+              '30%': { transform: 'translateX(2px) rotate(1deg)' },
+              '45%': { transform: 'translateX(-2px) rotate(-1deg)' },
+              '60%': { transform: 'translateX(2px) rotate(1deg)' },
+              '75%': { transform: 'translateX(-1px) rotate(-0.5deg)' },
+              '90%': { transform: 'translateX(1px) rotate(0.5deg)' },
+            },
+            slideUp: {
+              '0%': { transform: 'translateY(100%)', opacity: '0' },
+              '100%': { transform: 'translateY(0)', opacity: '1' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Local Lucide Icons -->
+  <script src="lib/lucide.min.js"></script>
+  
+  <!-- Local Canvas Confetti -->
+  <script src="lib/confetti.browser.min.js"></script>
+
+  <!-- Custom Base Styles for Warning & Scrollbar -->
+  <style type="text/css">
+    html, body {
+      width: 380px;
+      height: 580px;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+    
+    /* Hide scrollbar for Chrome, Safari and Opera */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    /* Hide scrollbar for IE, Edge and Firefox */
+    .no-scrollbar {
+      -ms-overflow-style: none;  /* IE and Edge */
+      scrollbar-width: none;  /* Firefox */
+    }
+    
+    .wobble-element {
+      animation: wobble 0.6s ease-in-out infinite;
+    }
+    
+    .glow-red {
+      box-shadow: 0 0 15px rgba(239, 68, 68, 0.25);
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+    .glow-amber {
+      box-shadow: 0 0 15px rgba(245, 158, 11, 0.25);
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+    .glow-green {
+      box-shadow: 0 0 15px rgba(34, 197, 94, 0.25);
+      border-color: rgba(34, 197, 94, 0.4);
+    }
+    
+    /* Receipt thermal style paper styling */
+    .receipt-paper {
+      background-color: #fbfbf9;
+      color: #1e1e1c;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+      position: relative;
+    }
+    .receipt-paper::after {
+      content: '';
+      display: block;
+      position: absolute;
+      bottom: -10px;
+      left: 0;
+      width: 100%;
+      height: 10px;
+      background: linear-gradient(-45deg, transparent 5px, #fbfbf9 5px), linear-gradient(45deg, transparent 5px, #fbfbf9 5px);
+      background-size: 10px 10px;
+    }
+  </style>
+</head>
+<body class="bg-[#0b0f14] text-slate-100 flex flex-col font-sans select-none antialiased">
+
+  <!-- Fixed Container Frame -->
+  <div class="w-full h-full flex flex-col bg-[#0f141c] relative overflow-hidden">
+    
+    <!-- HEADER -->
+    <header class="sticky top-0 z-40 bg-[#0f141ce6] backdrop-blur-md border-b border-slate-900 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <div class="bg-red-500/10 text-red-500 p-1.5 rounded-lg border border-red-500/20 shadow-neon-red">
+          <i data-lucide="receipt" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h1 class="font-extrabold text-sm tracking-tight leading-none">쿠팡 반품 세금 영수증</h1>
+          <span class="text-[9px] text-slate-500 uppercase tracking-widest font-mono">Laziness Tax Tracker</span>
+        </div>
+      </div>
+      
+      <div class="flex items-center gap-1.5">
+        <!-- Receipt Trigger -->
+        <button id="btn-show-receipt" class="p-1.5 rounded-lg bg-slate-900/60 border border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-all relative" title="영수증 보기">
+          <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+          <span id="badge-receipt-count" class="absolute -top-1 -right-1 bg-red-500 text-white text-[8px] w-3.5 h-3.5 rounded-full flex items-center justify-center font-bold hidden">0</span>
+        </button>
+        <!-- Settings Trigger -->
+        <button id="btn-show-settings" class="p-1.5 rounded-lg bg-slate-900/60 border border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-all" title="설정">
+          <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- CONTENT SCROLL CONTAINER -->
+    <main class="flex-1 overflow-y-auto px-4 py-4 no-scrollbar space-y-4">
+
+      <!-- DASHBOARD (SCOREBOARD) -->
+      <section class="grid grid-cols-2 gap-2.5">
+        <!-- Laziness Tax Box -->
+        <div class="bg-[#161c28] border border-red-500/20 rounded-xl p-3 flex flex-col justify-between relative overflow-hidden transition-all shadow-neon-red">
+          <div class="absolute -right-3 -bottom-3 text-red-500/5 pointer-events-none">
+            <i data-lucide="trending-up" class="w-16 h-16"></i>
+          </div>
+          <div>
+            <span class="text-[10px] font-bold text-red-400/80 tracking-tight flex items-center gap-1 mb-0.5">
+              날린 게으름 세금 <i data-lucide="alert-triangle" class="w-3 h-3 text-red-400 animate-pulse-fast"></i>
+            </span>
+            <div class="text-lg font-black font-mono tracking-tight text-red-500" id="stat-tax">
+              0₩
+            </div>
+          </div>
+          <span class="text-[8px] text-slate-500 mt-2 font-mono">EXPENSE RECOLLECTED</span>
+        </div>
+
+        <!-- Saved Money Box -->
+        <div class="bg-[#161c28] border border-green-500/20 rounded-xl p-3 flex flex-col justify-between relative overflow-hidden transition-all shadow-neon-green">
+          <div class="absolute -right-3 -bottom-3 text-green-500/5 pointer-events-none">
+            <i data-lucide="shield-check" class="w-16 h-16"></i>
+          </div>
+          <div>
+            <span class="text-[10px] font-bold text-green-400/80 tracking-tight flex items-center gap-1 mb-0.5">
+              방어한 내 돈 <i data-lucide="sparkles" class="w-3 h-3 text-green-400"></i>
+            </span>
+            <div class="text-lg font-black font-mono tracking-tight text-green-500" id="stat-saved">
+              0₩
+            </div>
+          </div>
+          <span class="text-[8px] text-slate-500 mt-2 font-mono">SAVED FROM LAZINESS</span>
+        </div>
+      </section>
+
+      <!-- REGISTRY FORM -->
+      <section class="bg-[#141a26]/80 border border-slate-900 rounded-xl p-3 relative overflow-hidden">
+        <div class="flex items-center gap-1.5 mb-2">
+          <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-blue-400"></i>
+          <h2 class="text-[10px] font-bold uppercase tracking-wider text-slate-400">반품 상품 등록</h2>
+        </div>
+        
+        <div class="space-y-2">
+          <!-- Textarea / Input -->
+          <div>
+            <textarea id="input-share-text" rows="2" class="w-full bg-[#1c2436] border border-slate-800 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-blue-500/50 resize-none transition-all" placeholder="쿠팡 링크 또는 공유 텍스트를 붙여넣으세요..."></textarea>
+          </div>
+
+          <!-- Price Input & Quick Chips -->
+          <div class="space-y-1.5">
+            <div class="relative">
+              <input type="number" id="input-price" class="w-full bg-[#1c2436] border border-slate-800 rounded-lg pl-2.5 pr-8 py-1.5 text-[11px] text-slate-200 font-mono focus:outline-none focus:border-blue-500/50" placeholder="결제 금액 입력" value="30000">
+              <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-500">원</span>
+            </div>
+            
+            <!-- Quick Chips -->
+            <div class="flex flex-wrap gap-1">
+              <button type="button" class="btn-chip px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[9px] text-slate-400 font-bold transition-all hover:bg-slate-800 hover:text-slate-200 active:scale-95" data-val="10000">1만원</button>
+              <button type="button" class="btn-chip px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[9px] text-slate-400 font-bold transition-all hover:bg-slate-800 hover:text-slate-200 active:scale-95 border-blue-500/30 text-blue-400" data-val="30000">3만원</button>
+              <button type="button" class="btn-chip px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[9px] text-slate-400 font-bold transition-all hover:bg-slate-800 hover:text-slate-200 active:scale-95" data-val="50000">5만원</button>
+              <button type="button" class="btn-chip px-2 py-1 rounded bg-slate-900 border border-slate-800 text-[9px] text-slate-400 font-bold transition-all hover:bg-slate-800 hover:text-slate-200 active:scale-95" data-val="100000">10만원</button>
+            </div>
+          </div>
+
+          <button id="btn-add-item" class="w-full py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-[11px] flex items-center justify-center gap-1 active:scale-95 transition-all shadow-md">
+            <i data-lucide="play-circle" class="w-3.5 h-3.5"></i> 반품 추적 시작
+          </button>
+        </div>
+      </section>
+
+      <!-- TRACKING TIMELINE / LIST -->
+      <section class="space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-1.5">
+            <i data-lucide="clock" class="w-3.5 h-3.5 text-amber-500"></i>
+            <h2 class="text-[10px] font-bold uppercase tracking-wider text-slate-400">반품 대기 목록</h2>
+          </div>
+          <span class="text-[9px] text-slate-500 font-mono tracking-tight" id="lbl-item-count">TOTAL: 0건</span>
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="bg-[#141a26]/40 border border-dashed border-slate-900 rounded-xl py-6 px-3 text-center flex flex-col items-center justify-center">
+          <div class="bg-slate-900/60 p-2 rounded-full text-slate-600 mb-1.5 border border-slate-800">
+            <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+          </div>
+          <p class="text-[11px] text-slate-400 font-semibold mb-0.5">반품 대기 중인 상품이 없습니다</p>
+          <p class="text-[9px] text-slate-500">쿠팡 상품 상세페이지에서 플로팅 버튼을 누르거나 링크를 복사 후 붙여넣어주세요!</p>
+        </div>
+
+        <!-- Active Items Target List -->
+        <div id="items-list" class="space-y-2.5">
+          <!-- Item Card (Dynamic Template) -->
+        </div>
+      </section>
+    </main>
+
+    <!-- CLIPBOARD TOAST NOTIFICATION -->
+    <div id="clip-toast" class="absolute bottom-4 left-3 right-3 bg-[#1b253b] border border-blue-500/40 rounded-xl p-3 shadow-2xl flex-col gap-2 z-50 transform translate-y-full opacity-0 hidden transition-all duration-300">
+      <div class="flex gap-2.5">
+        <div class="bg-blue-500/10 text-blue-400 p-2 rounded-lg border border-blue-500/20 self-start animate-bounce">
+          <i data-lucide="clipboard-copy" class="w-4 h-4"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+          <span class="text-[9px] text-blue-400 font-bold uppercase tracking-wider block mb-0.5">클립보드 감지</span>
+          <h4 class="text-[11px] font-bold text-slate-100 truncate" id="clip-toast-name">정체불명의 쿠팡 상품</h4>
+          <p class="text-[9px] text-slate-400 truncate mt-0.5" id="clip-toast-link">https://link.coupang.com/...</p>
+        </div>
+      </div>
+      
+      <!-- Price and action bar -->
+      <div class="flex items-center justify-between border-t border-slate-800 pt-2">
+        <div class="flex items-center gap-1">
+          <span class="text-[9px] text-slate-500">금액:</span>
+          <span class="text-[11px] font-black text-slate-200 font-mono" id="clip-toast-price">30,000원</span>
+        </div>
+        <div class="flex gap-1.5">
+          <button id="btn-clip-cancel" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-[9px] text-slate-400 font-bold active:scale-95 transition-all">취소</button>
+          <button id="btn-clip-confirm" class="px-3 py-1 rounded bg-blue-600 hover:bg-blue-500 text-[9px] text-white font-bold active:scale-95 transition-all shadow-md">바로 등록</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS DRAWER / OVERLAY -->
+    <div id="settings-overlay" class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex flex-col justify-end transform translate-y-full transition-all duration-300">
+      <div class="bg-[#121824] border-t border-slate-800 rounded-t-2xl max-h-[85%] flex flex-col overflow-hidden">
+        
+        <!-- Header -->
+        <div class="px-4 py-3 border-b border-slate-800/60 flex items-center justify-between">
+          <div class="flex items-center gap-1.5">
+            <i data-lucide="sliders" class="w-3.5 h-3.5 text-blue-400"></i>
+            <h3 class="font-bold text-xs">기능 설정 및 디버깅</h3>
+          </div>
+          <button id="btn-close-settings" class="p-1 rounded-full hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-all">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+        
+        <!-- Content -->
+        <div class="p-4 space-y-4 overflow-y-auto no-scrollbar">
+          
+          <!-- Simulation Mode Switch -->
+          <div class="bg-[#182030] border border-slate-800 rounded-xl p-3 flex items-center justify-between">
+            <div class="flex-1 pr-3">
+              <span class="text-[11px] font-bold text-slate-200 flex items-center gap-1">
+                30초 시뮬레이션 모드 <i data-lucide="info" class="w-3 h-3 text-blue-400" title="개발자 디버깅용: 활성화 시 30일 마감 기한이 30초 카운트다운으로 변환됩니다."></i>
+              </span>
+              <p class="text-[9px] text-slate-500 mt-0.5 leading-normal">
+                반품 만료 및 세금 부과 로직을 검증하기 위해 30일 대신 30초 단위로 실행합니다.
+              </p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer select-none">
+              <input type="checkbox" id="toggle-simulation" class="sr-only peer">
+              <div class="w-9 h-5 bg-slate-900 border border-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-slate-400 after:border-slate-300 after:border after:rounded-full after:height-[12px] after:width-[12px] after:transition-all peer-checked:bg-blue-600 peer-checked:after:bg-white peer-checked:after:border-white"></div>
+            </label>
+          </div>
+
+          <!-- Backup / Restore -->
+          <div class="space-y-1.5">
+            <h4 class="text-[10px] font-bold uppercase tracking-wider text-slate-400">데이터 백업 / 백업본 불러오기</h4>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="btn-export-data" class="py-2 px-2.5 rounded-lg bg-slate-900 border border-slate-800 text-[10px] font-bold text-slate-300 flex items-center justify-center gap-1 hover:bg-slate-800 hover:text-slate-100 transition-all active:scale-95">
+                <i data-lucide="download" class="w-3 h-3"></i> 백업 내보내기 (.json)
+              </button>
+              <button id="btn-import-trigger" class="py-2 px-2.5 rounded-lg bg-slate-900 border border-slate-800 text-[10px] font-bold text-slate-300 flex items-center justify-center gap-1 hover:bg-slate-800 hover:text-slate-100 transition-all active:scale-95">
+                <i data-lucide="upload" class="w-3 h-3"></i> 파일 가져오기
+              </button>
+              <input type="file" id="file-import" class="hidden" accept=".json">
+            </div>
+          </div>
+
+          <!-- Clear Database -->
+          <div class="border-t border-slate-800/60 pt-3">
+            <button id="btn-reset-data" class="w-full py-2 px-2.5 rounded-lg bg-red-950/20 border border-red-900/30 text-[10px] font-bold text-red-400 flex items-center justify-center gap-1 hover:bg-red-900/30 hover:text-red-300 transition-all active:scale-95">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> 누적 데이터 및 히스토리 초기화
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RECEIPT MODAL / OVERLAY -->
+    <div id="receipt-overlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex flex-col items-center justify-center p-3 transform translate-y-full transition-all duration-300">
+      
+      <div class="w-full max-w-[340px] flex flex-col h-[85%] relative">
+        <!-- Close Button (Upper Floating) -->
+        <button id="btn-close-receipt" class="absolute -top-10 right-0 p-2 bg-slate-900 border border-slate-800 text-slate-400 hover:text-slate-100 rounded-full shadow-lg active:scale-95 transition-all">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+
+        <!-- Thermal Receipt Container -->
+        <div class="flex-1 flex flex-col overflow-hidden receipt-paper rounded-t-lg p-4">
+          <!-- Receipt Scroll Content -->
+          <div class="flex-1 overflow-y-auto no-scrollbar text-center font-mono text-[10px] leading-relaxed select-text space-y-3">
+            
+            <!-- Logo & Title -->
+            <div class="space-y-0.5">
+              <div class="text-[11px] font-bold tracking-widest text-[#1e1e1c]">LAZINESS TAX RECEIPT</div>
+              <div class="text-[#8e8e89]">- 귀차니즘 세금 명세서 -</div>
+            </div>
+            
+            <div class="border-b border-dashed border-[#8e8e89] py-1 text-left text-[8px] text-[#5e5e59] space-y-0.5">
+              <div>발행점: 쿠팡 반품 교정 본부</div>
+              <div id="receipt-date">일시: 2026-06-25 05:40:12</div>
+              <div>기기: Chrome Extension Storage</div>
+              <div>번호: #<span id="receipt-serial">3014-9982-1102</span></div>
+            </div>
+
+            <!-- Tax list item table -->
+            <div class="space-y-1 text-left">
+              <div class="flex justify-between font-bold border-b border-dashed border-[#8e8e89] pb-1 text-[9px] text-[#1e1e1c]">
+                <span>세금 부과 항목</span>
+                <span>금액</span>
+              </div>
+              <div id="receipt-items-container" class="space-y-0.5 py-1 max-h-[140px] overflow-y-auto no-scrollbar">
+                <!-- Receipt row template -->
+                <div class="text-[#5e5e59] text-center py-3 italic">세금이 매겨진 게으름 항목이 없습니다.</div>
+              </div>
+            </div>
+
+            <!-- Divider -->
+            <div class="border-b border-dashed border-[#8e8e89]"></div>
+
+            <!-- Total Metrics -->
+            <div class="text-right space-y-0.5">
+              <div class="flex justify-between text-[#5e5e59]">
+                <span>귀차니즘 지출 세금 합계</span>
+                <span>₩ <span id="receipt-total-tax">0</span></span>
+              </div>
+              <div class="flex justify-between text-green-700 font-bold">
+                <span>지켜낸 나의 지출 방어액</span>
+                <span>₩ <span id="receipt-total-saved">0</span></span>
+              </div>
+              <div class="border-b border-dashed border-[#8e8e89] py-0.5"></div>
+              <div class="flex justify-between text-[11px] font-extrabold text-[#1e1e1c] pt-0.5">
+                <span>실제 날린 금액 (NET TAX)</span>
+                <span id="receipt-net-tax">₩ 0</span>
+              </div>
+            </div>
+
+            <!-- Barcode Art -->
+            <div class="pt-3 pb-1 flex flex-col items-center space-y-0.5">
+              <div class="font-mono text-[12px] leading-none text-slate-800 select-none">
+                |||| | ||||| | || ||||| | | ||||| | |
+              </div>
+              <div class="text-[8px] text-[#8e8e89]">THANKS FOR BEING LAZY</div>
+            </div>
+
+            <div class="text-[8px] text-[#8e8e89] text-center leading-normal italic">
+              "귀차니즘은 비싼 세금을 동반합니다.<br>다음 반품은 귀찮아도 꼭 완료하세요!"
+            </div>
+          </div>
+        </div>
+        
+        <!-- Sharing / Copying Actions -->
+        <div class="mt-3 flex gap-1.5">
+          <button id="btn-copy-receipt" class="flex-1 py-2 bg-slate-900 border border-slate-800 hover:bg-slate-800 font-bold text-[11px] rounded-xl flex items-center justify-center gap-1 active:scale-95 transition-all text-slate-200">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i> 영수증 복사하기
+          </button>
+        </div>
+      </div>
+      
+    </div>
+
+  </div>
+
+  <!-- Javascript entry point -->
+  <script src="popup.js"></script>
+</body>
+</html>

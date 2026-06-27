@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "쿠팡 반품 데드라인 & 게으름 세금 영수증",
+  "version": "1.0.0",
+  "description": "쿠팡 반품 데드라인을 추적하고 반품 실패 시 게으름 세금 영수증을 발행해 소비 습관을 교정합니다.",
+  "permissions": [
+    "storage",
+    "clipboardRead",
+    "activeTab"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": "icon128.png"
+  },
+  "icons": {
+    "128": "icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.coupang.com/vp/products/*",
+        "*://m.coupang.com/nm/products/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_end"
+    }
+  ]
+}
